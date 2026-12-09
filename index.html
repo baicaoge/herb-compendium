@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<!--
+SQL สำหรับ Supabase (SQL Editor > New query > Run):
+create table herbs (id text primary key, data jsonb not null);
+alter table herbs enable row level security;
+create policy "team read" on herbs for select to authenticated using (true);
+create policy "team insert" on herbs for insert to authenticated with check (true);
+create policy "team update" on herbs for update to authenticated using (true) with check (true);
+create policy "team delete" on herbs for delete to authenticated using (true);
+alter publication supabase_realtime add table herbs;
+-->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<title>หอตำราสมุนไพรจีน (Chinese Herb Compendium)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Thai:wght@500;700&family=Noto+Serif+SC:wght@600;900&family=Sarabun:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#F7F3E8; --surface:#FDFAF1; --ink:#2B2B2B; --muted:#6B655A; --line:#D9D0BA;
+  --red:#9E2A2B; --jade:#2D5A27; --gold:#8A6A1E; --on-red:#FDFAF1; --shadow:rgba(43,43,43,.12);
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#1D1A15; --surface:#27231C; --ink:#EDE6D6; --muted:#A59D8A; --line:#40392D;
+    --red:#C9514F; --jade:#6FAE66; --gold:#D4B060; --on-red:#1D1A15; --shadow:rgba(0,0,0,.5); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1D1A15; --surface:#27231C; --ink:#EDE6D6; --muted:#A59D8A; --line:#40392D;
+  --red:#C9514F; --jade:#6FAE66; --gold:#D4B060; --on-red:#1D1A15; --shadow:rgba(0,0,0,.5); color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 "Sarabun",system-ui,sans-serif}
+h1,h2,h3{font-family:"Noto Serif Thai","Noto Serif SC",serif;margin:0;line-height:1.35}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--jade);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px 56px}
+header{padding:40px 0 20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header h1{font-size:clamp(1.7rem,4.5vw,2.6rem);font-weight:700}
+header p{margin:6px 0 0;color:var(--muted);max-width:52ch}
+.btn{border:1.5px solid var(--red);background:var(--red);color:var(--on-red);padding:9px 18px;border-radius:4px;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;color:var(--red)}
+.btn:hover{filter:brightness(1.08)}
+.search{width:100%;padding:13px 16px;border:1.5px solid var(--line);border-radius:4px;background:var(--surface);font-size:1.05rem}
+.search:focus{border-color:var(--jade)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:6px 16px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--jade);border-color:var(--jade);color:var(--on-red);font-weight:600}
+.count{color:var(--muted);font-size:.92rem;margin:4px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:64px 1fr;gap:14px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:4px;box-shadow:0 1px 0 var(--shadow)}
+.card:hover{border-color:var(--red)}
+.card:focus-visible{outline:3px solid var(--jade);outline-offset:2px}
+.seal{background:var(--red);color:var(--on-red);border-radius:3px;display:flex;align-items:center;justify-content:center;padding:8px 0;min-height:104px;font-family:"Noto Serif SC","Noto Serif Thai",serif;font-weight:900;font-size:1.55rem;writing-mode:vertical-rl;letter-spacing:.12em}
+.card h3{font-size:1.2rem}
+.py{color:var(--muted);font-size:.92rem}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tag{font-size:.8rem;padding:1px 10px;border-radius:3px;border:1px solid var(--jade);color:var(--jade)}
+.tag.poison{border-color:var(--red);color:var(--red)}
+.tag.r-rare{background:var(--jade);color:var(--on-red)}
+.tag.r-legend{background:var(--gold);border-color:var(--gold);color:var(--on-red)}
+.tag.r-common{border-color:var(--line);color:var(--muted)}
+.card p{margin:0;font-size:.95rem}
+[hidden]{display:none!important}
+.auth{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;align-items:center}
+.auth input{flex:1 1 180px;margin:0}
+img.art{object-fit:cover}
+.art{display:block;grid-column:1/-1;width:100%;height:92px;background:var(--bg);border-radius:3px}
+.sheet .art{height:150px;margin-top:12px}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:48px 0}
+.overlay{position:fixed;inset:0;background:rgba(20,16,10,.6);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(24px,env(safe-area-inset-top,0px)) 16px max(24px,env(safe-area-inset-bottom,0px));z-index:20}
+.overlay.open{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:680px;border-radius:6px;border-top:6px solid var(--red);padding:24px;position:relative;animation:rise .18s ease-out}
+@keyframes rise{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.x{position:absolute;top:10px;right:12px;background:none;border:0;font-size:1.8rem;line-height:1;cursor:pointer;color:var(--muted)}
+.sheet h2{font-size:1.7rem;padding-right:32px}
+.zh{font-family:"Noto Serif SC",serif;font-weight:600;color:var(--red);font-size:1.25rem}
+.sec{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.sec h3{font-size:1rem;color:var(--jade)}
+.sec p{margin:4px 0 0;white-space:pre-line}
+.sec.warn h3{color:var(--red)}
+.row{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+form label{display:block;margin-top:12px;font-weight:600;font-size:.92rem}
+form input,form select,form textarea{width:100%;margin-top:4px;padding:8px 10px;border:1.5px solid var(--line);border-radius:4px;background:var(--surface)}
+form textarea{min-height:64px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.two{grid-template-columns:1fr}}
+footer{margin-top:40px;color:var(--muted);font-size:.88rem;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>หอตำราสมุนไพรจีน</h1>
+      <p>Chinese Herb Compendium · ตำราอ้างอิงสำหรับนักเขียนนิยายและนักออกแบบเกมแนวจีนโบราณ</p>
+    </div>
+    <button class="btn" id="addBtn">เพิ่มสมุนไพรใหม่</button>
+  </header>
+
+  <form id="login" class="auth" hidden>
+    <input type="email" name="email" placeholder="อีเมล" required autocomplete="username" aria-label="อีเมล">
+    <input type="password" name="pw" placeholder="รหัสผ่าน" required autocomplete="current-password" aria-label="รหัสผ่าน">
+    <button class="btn" type="submit">เข้าสู่ระบบ</button>
+  </form>
+  <div id="who" class="auth" hidden><span id="whoTxt"></span><button class="btn ghost" id="logout" type="button">ออกจากระบบ</button></div>
+  <input class="search" id="q" type="search" placeholder="ค้นหาชื่อไทย พินอิน อักษรจีน หรือสรรพคุณ เช่น ห้ามเลือด, พิษ" aria-label="ค้นหาสมุนไพร">
+  <div class="filters" id="filters" role="group" aria-label="กรองตามประเภท"></div>
+  <div class="count" id="count" aria-live="polite"></div>
+  <div class="count" id="sync" role="status"></div>
+  <main class="grid" id="grid"></main>
+
+  <footer>ข้อมูลเพื่อใช้เป็นแรงบันดาลใจในงานเขียนและเกมเท่านั้น ไม่ใช่คำแนะนำทางการแพทย์ หลายรายการมีพิษหรือมีรายละเอียดที่ปรับแต่งให้เข้ากับโลกในนิยาย ข้อมูลที่แก้ไขเก็บในฐานข้อมูลของทีม ทุกคนที่เข้าสู่ระบบเห็นข้อมูลชุดเดียวกันแบบเรียลไทม์</footer>
+</div>
+
+<div class="overlay" id="detailOv"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dTitle" id="detail"></div></div>
+
+<div class="overlay" id="formOv">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+    <button class="x" data-close aria-label="ปิด">×</button>
+    <h2 id="fTitle">เพิ่มสมุนไพรใหม่</h2>
+    <form id="form">
+      <label>รูปภาพของคุณ (ไม่บังคับ)<input type="file" name="file" accept="image/*"></label>
+      <img id="prev" class="art" alt="ตัวอย่างรูปภาพ" hidden>
+      <button type="button" class="btn ghost" id="rmImg" style="margin-top:8px" hidden>ลบรูปภาพ</button>
+      <div class="two">
+        <label>ชื่อไทย *<input name="th" required></label>
+        <label>ชื่อจีน<input name="zh"></label>
+      </div>
+      <div class="two">
+        <label>พินอิน<input name="py"></label>
+        <label>ระดับความหายาก<select name="rarity"></select></label>
+      </div>
+      <label>ประเภท<select name="cat"></select></label>
+      <label>ภาพประกอบ<select name="shape"></select></label>
+      <label>สรรพคุณย่อ<input name="brief"></label>
+      <label>ลักษณะทางกายภาพ / แหล่งที่พบ<textarea name="habitat"></textarea></label>
+      <label>สรรพคุณทางการแพทย์และในนิยาย<textarea name="uses"></textarea></label>
+      <label>วิธีการแปรรูป (炮制)<textarea name="prep"></textarea></label>
+      <label>ข้อควรระวัง / ฤทธิ์ต้านกัน<textarea name="warn"></textarea></label>
+      <p id="fmsg" role="status" style="color:var(--red);margin:8px 0 0"></p>
+      <div class="row"><button class="btn" type="submit">บันทึกสมุนไพร</button><button class="btn ghost" type="button" data-close>ยกเลิก</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+/* ===== ข้อมูลตั้งต้น: เพิ่มสมุนไพรใหม่ได้โดยคัดลอกวัตถุหนึ่งก้อนแล้วต่อท้ายอาร์เรย์ HERBS ===== */
+const CATEGORIES = {
+  tonic:  'บำรุงกำลัง/เลือดลม',
+  hemo:   'ห้ามเลือด/สมานแผล',
+  detox:  'ดับพิษ/ลดไข้',
+  poison: 'สมุนไพรมีพิษ',
+  mythic: 'สมุนไพรวิเศษ/เซียน'
+};
+const RARITIES = { common:'ธรรมดา', rare:'หายาก', legend:'ตำนาน' };
+
+const HERBS = [
+  { id:'renshen', th:'โสมคน', zh:'人参', py:'rénshēn', cat:'tonic', rarity:'rare',
+    brief:'เสริมปราณต้นกำเนิด ฟื้นกำลังยามอ่อนแรงใกล้ขาดใจ',
+    habitat:'รากอวบคล้ายรูปคน แตกง่ามเหมือนแขนขา พบตามป่าเขาเย็นทางตะวันออกเฉียงเหนือ ยิ่งอายุรากมากยิ่งล้ำค่า',
+    uses:'ตำรา: บำรุงชี่ ช่วยชีวิตผู้เสียเลือดมากหรือชีพจรอ่อนแผ่ว เสริมม้ามและปอด\nนิยาย: ใช้ต่อลมหายใจผู้บาดเจ็บสาหัส ฟื้นพลังหลังฝึกวิชาหนัก',
+    prep:'นึ่งเป็นโสมแดง (红参) ให้ฤทธิ์อุ่น หรือตากแห้งเป็นโสมขาว (生晒参) ฤทธิ์อ่อนกว่า',
+    warn:'ห้ามใช้ร่วมกับหลี่หลู๋ (藜芦) ตำราโบราณว่ากลัวอู่หลิงจือ (五灵脂) ผู้มีไข้แรงหรือความร้อนในไม่ควรใช้' },
+  { id:'danggui', th:'ตังกุย', zh:'当归', py:'dāngguī', cat:'tonic', rarity:'common',
+    brief:'บำรุงเลือด ปรับประจำเดือน คลายเส้นลมปราณติดขัด',
+    habitat:'ไม้ล้มลุกตระกูลผักชีลาว รากมีกลิ่นหอมแรง ปลูกมากในมณฑลกานซู่',
+    uses:'ตำรา: บำรุงเลือด กระตุ้นการไหลเวียน แก้ปวดประจำเดือน\nนิยาย: ยาประจำของหมอหญิงและสำนักที่เน้นฟื้นฟูหลังศึก ชื่อแปลว่า “ควรกลับคืน” เหมาะผูกกับเรื่องคนรอคอย',
+    prep:'หั่นแล้วคั่วเหล้าเพิ่มฤทธิ์หมุนเวียนเลือด คั่วเกรียมใช้ฝาดสมานมากขึ้น',
+    warn:'ผู้ที่ถ่ายเหลวง่ายควรระวัง หลีกเลี่ยงในผู้มีเลือดออกผิดปกติเฉียบพลันโดยไม่ปรึกษาหมอ' },
+  { id:'sanqi', th:'ซานชี', zh:'三七', py:'sānqī', cat:'hemo', rarity:'rare',
+    brief:'ห้ามเลือด สลายเลือดคั่ง ยาคู่กายนักรบ',
+    habitat:'รากเป็นปุ่มปมสีน้ำตาลเทา ปลูกในที่ร่มชื้นบนที่สูงของยูนนาน ต้องใช้เวลาปลูกราว 3 ปีขึ้นไป',
+    uses:'ตำรา: ห้ามเลือดโดยไม่ทิ้งเลือดคั่ง ลดบวมช้ำ\nนิยาย: ผงยาโรยแผลดาบ เรียกกันว่า “ยาทองแห่งสนามรบ”',
+    prep:'บดเป็นผงละเอียดใช้ภายนอกหรือกลืนกับน้ำอุ่น ผัดน้ำมันให้ฤทธิ์บำรุงมากขึ้น',
+    warn:'หญิงมีครรภ์ห้ามใช้ ใช้ปริมาณมากเกินอาจทำให้เลือดสลายมากไป' },
+  { id:'baiji', th:'ไป๋จี๋', zh:'白及', py:'báijí', cat:'hemo', rarity:'common',
+    brief:'สมานแผล ห้ามเลือดในปอดและกระเพาะ ให้แผลปิดเร็ว',
+    habitat:'กล้วยไม้ดินหัวแบนเหนียวหนืด ขึ้นตามชายป่าและเนินหญ้าชื้นทางตอนใต้ของแม่น้ำแยงซี',
+    uses:'ตำรา: ห้ามเลือด สมานแผล ลดบวม\nนิยาย: ยางเหนียวจากหัวใช้ปิดบาดแผล หรือเป็นกาวธรรมชาติในงานช่าง',
+    prep:'ล้างหัวหั่นแผ่นตากแห้ง บดเป็นผงหรือต้มให้ข้น',
+    warn:'ตำราห้ามใช้ร่วมกับกลุ่มอูโถว (乌头) เช่น ฟู่จื่อ' },
+  { id:'gancao', th:'ชะเอมเทศ', zh:'甘草', py:'gāncǎo', cat:'detox', rarity:'common',
+    brief:'ประสานฤทธิ์ยา ดับพิษเบา แก้ไอ บรรเทาปวด',
+    habitat:'พืชตระกูลถั่ว รากยาวสีเหลืองรสหวาน ขึ้นในที่แห้งแล้งทางตอนเหนือของจีน',
+    uses:'ตำรา: ปรับสมดุลตัวยาในตำรับ ลดความรุนแรงของยาพิษหรือยาแรง\nนิยาย: “ราชาแห่งยาทั้งปวง” หมอที่ฉลาดมักใส่ไว้ในทุกหม้อยา',
+    prep:'ผัดน้ำผึ้ง (炙甘草) ให้ฤทธิ์บำรุงกลางท้อง ใช้ดิบเพื่อดับพิษและระบายความร้อน',
+    warn:'ใช้นานหรือมากเกินทำให้บวมน้ำและความดันสูง ตำราโบราณห้ามใช้ร่วมกับไห่ซ่าว กันซุย ต้าจี่' },
+  { id:'huanglian', th:'หวงเหลียน', zh:'黄连', py:'huánglián', cat:'detox', rarity:'common',
+    brief:'ดับไฟร้อน ถอนพิษ แก้ไข้สูงและท้องเสียจากความร้อน',
+    habitat:'เหง้าเป็นข้อเหมือนสร้อยไข่ปลา เนื้อในสีเหลืองสด ขึ้นในป่าชื้นบนเขาสูง รสขมจัด',
+    uses:'ตำรา: ระบายความร้อนชื้น ถอนพิษ\nนิยาย: ใช้รักษาผู้ถูกพิษร้อนหรือวิชาธาตุไฟย้อนกลับ รสขมกลายเป็นมุกตลกของตัวละครที่ไม่ชอบยา',
+    prep:'ผัดน้ำขิงลดความเย็นแรง ผัดเหล้าพาฤทธิ์ขึ้นส่วนบน',
+    warn:'ฤทธิ์เย็นมาก ผู้ที่ม้ามและกระเพาะเย็นพร่องควรเลี่ยง ห้ามใช้ต่อเนื่องนาน' },
+  { id:'fuzi', th:'ฟู่จื่อ', zh:'附子', py:'fùzǐ', cat:'poison', rarity:'rare',
+    brief:'อุ่นหยางอย่างแรง ช่วยผู้เย็นเฉียบจนใกล้ตาย แต่มีพิษร้ายแรง',
+    habitat:'รากแขนงของต้นอูโถว (乌头) ในวงศ์เดียวกับพืชพิษอย่างอะโคไนต์ ปลูกมากในเสฉวน ดอกสีม่วงน้ำเงินสวยงามแต่เป็นพิษ',
+    uses:'ตำรา: ฟื้นหยางที่ใกล้ดับ แก้เย็นปลายมือเท้าและปวดข้อจากความเย็นชื้น\nนิยาย: ยาชุบชีวิตที่ต้องแลกด้วยความเสี่ยง หมอฝีมือดีเท่านั้นที่ควบคุมขนาดได้',
+    prep:'ต้องผ่านการแปรรูปหลายขั้น เช่น แช่น้ำ ต้มนาน และนึ่ง เพื่อลดพิษ จึงมีชื่อเรียกตามวิธี เช่น เหยียนฟู่จื่อ และเฮ่ยซุ่นเพี่ยน',
+    warn:'พิษต่อหัวใจและระบบประสาท ห้ามกินดิบ หญิงมีครรภ์ห้ามใช้ ตำราห้ามใช้ร่วมกับปั้นเซี่ย กวาโหลว เป้ยหมู่ ไป๋เลี่ยน และไป๋จี๋' },
+  { id:'duanchang', th:'หญ้าขาดลำไส้', zh:'断肠草', py:'duàncháng cǎo', cat:'poison', rarity:'rare',
+    brief:'พิษร้ายในตำนาน เล่าขานว่ากินแล้วลำไส้ขาดภายในไม่กี่ชั่วโมง',
+    habitat:'เถาวัลย์เลื้อยดอกเหลืองเล็กเป็นช่อ พบในป่าชื้นทางใต้ของจีน ชื่อนี้ใช้เรียกพืชพิษหลายชนิดตามท้องถิ่น',
+    uses:'ตำรา: ไม่ใช้เป็นยาสามัญ ใช้ภายนอกในขนาดต่ำมากตามตำรับเฉพาะ\nนิยาย: พิษสุดโหดในเรื่องลอบสังหาร ปมคดีวางยา หรือเป็นของล่อให้คนโลภ',
+    prep:'ไม่มีวิธีแปรรูปที่แนะนำให้คนทั่วไปใช้ ในนิยายอาจให้ตัวละครสกัดด้วยวิธีลับของสำนักพิษ',
+    warn:'พิษถึงชีวิต ทุกส่วนของต้นเป็นพิษ ในโลกนิยายควรมียาถอนพิษที่หายากเพื่อสร้างเงื่อนไขเรื่อง เช่น น้ำเลือดแพะหรือสมุนไพรลับเฉพาะ' },
+  { id:'xuelian', th:'บัวหิมะเทียนซาน', zh:'天山雪莲', py:'tiānshān xuělián', cat:'mythic', rarity:'legend',
+    brief:'ดอกไม้บนหน้าผาหิมะ เสริมลมปราณ ขับความเย็นชื้น ชุบชีวิตผู้บาดเจ็บ',
+    habitat:'ผลิบานเหนือแนวหิมะบนเทือกเขาเทียนซาน กลีบขาวซ้อนเหมือนดอกบัว ใช้เวลานานหลายปีกว่าจะออกดอก',
+    uses:'ตำรา: ใช้ขับลมชื้นและบำรุงไต\nนิยาย: ยาเทพที่ทำให้พลังภายในพุ่งสูง รักษาพิษเย็นและบาดแผลภายใน นักพรตและจอมยุทธ์ต่างแย่งชิง',
+    prep:'ใช้สดแช่เหล้าหรือกลั่นเป็นน้ำค้างหิมะ ในนิยายอาจต้องเก็บในกล่องหยกเย็นไม่ให้เหี่ยว',
+    warn:'ผู้ที่ร่างกายร้อนจัดควรระวัง หญิงมีครรภ์ห้ามใช้ ในนิยายควรตั้งราคาที่ต้องจ่าย เช่น พิษเย็นที่ตามมา' },
+  { id:'heshouwu', th:'เหอโส่วอูพันปี', zh:'千年何首乌', py:'qiānnián héshǒuwū', cat:'mythic', rarity:'legend',
+    brief:'รากเถารูปคนที่อายุพันปี ว่ากันว่าทำให้ผมดำและอายุยืน',
+    habitat:'เหอโส่วอูทั่วไปเป็นเถาเลื้อยหัวเป็นก้อนสีน้ำตาลแดง ในตำนานหากรากอยู่รอดพันปีจะกลายเป็นรูปคนและมีจิต',
+    uses:'ตำรา: บำรุงตับไต ทำให้เลือดดี ผมงาม\nนิยาย: ยาเซียนฟื้นอายุขัย บางเรื่องรากมีสติและหนีได้ต้องจับด้วยด้ายแดง',
+    prep:'หัวสดค่อนข้างมีฤทธิ์ระบาย นึ่งกับน้ำถั่วดำหลายรอบจนสีดำเป็นมัน (制首乌) จึงใช้บำรุงได้',
+    warn:'ใช้มากหรือใช้นานอาจกระทบตับ ผู้ที่ถ่ายเหลวและมีเสมหะมากควรเลี่ยง' },
+  { id:'huangqi', th:'หวงฉี', zh:'黄芪', py:'huángqí', cat:'tonic', rarity:'common', shape:'root',
+    brief:'เสริมชี่ เพิ่มภูมิต้านทาน ช่วยให้แผลหายเร็ว',
+    habitat:'รากยาวเหนียวสีเหลืองอ่อน พืชตระกูลถั่ว ขึ้นบนทุ่งหญ้าสูงทางเหนือของจีน',
+    uses:'ตำรา: บำรุงชี่ เสริมภูมิต้านทาน ลดเหงื่อออกง่าย\nนิยาย: ยาประจำสำนักบำรุง ใช้ฟื้นคนป่วยเรื้อรังให้มีแรง',
+    prep:'ผัดน้ำผึ้งเพื่อเพิ่มฤทธิ์บำรุงชี่',
+    warn:'ผู้มีไข้หรือความร้อนในไม่ควรใช้' },
+  { id:'gouqi', th:'เก๋ากี้', zh:'枸杞', py:'gǒuqǐ', cat:'tonic', rarity:'common', shape:'fruit',
+    brief:'บำรุงตับไต บำรุงสายตา เสริมพลังชีวิต',
+    habitat:'ผลสีแดงสดรูปรี เป็นไม้พุ่มมีหนาม ปลูกมากในหนิงเซี่ย',
+    uses:'ตำรา: บำรุงตับไตและสายตา\nนิยาย: ของกินเล่นของนักพรตเฒ่า หรือยาบำรุงผู้ฝึกสมาธิ',
+    prep:'ตากแห้ง ใช้แช่ชา แช่เหล้า หรือต้มซุป',
+    warn:'ผู้ที่ถ่ายเหลวง่ายหรือมีไข้ควรกินแต่น้อย' },
+  { id:'fuling', th:'ฝูหลิง', zh:'茯苓', py:'fúlíng', cat:'tonic', rarity:'common', shape:'fungus',
+    brief:'ขับความชื้น บำรุงม้าม สงบใจ',
+    habitat:'ก้อนเชื้อราใต้ดินเกาะรากสน เนื้อในสีขาว',
+    uses:'ตำรา: ขับชื้น บำรุงม้าม ช่วยนอนหลับ\nนิยาย: ซุปที่นักพรตกินแทนข้าวในช่วงปลีกวิเวก',
+    prep:'ตากแห้ง หั่นแผ่นหรือบด',
+    warn:'ผู้ปัสสาวะบ่อยหรือร่างกายขาดน้ำไม่ควรใช้' },
+  { id:'xianhecao', th:'เซียนเหอเฉ่า', zh:'仙鹤草', py:'xiānhècǎo', cat:'hemo', rarity:'common', shape:'grass',
+    brief:'ห้ามเลือด ฟื้นกำลัง แก้ท้องเสียเรื้อรัง',
+    habitat:'หญ้าขนละเอียดมีดอกเหลืองเป็นช่อ ผลมีหนามเกาะติดเสื้อผ้า ขึ้นริมทาง',
+    uses:'ตำรา: ห้ามเลือด แก้ท้องร่วง\nนิยาย: ชื่อแปลว่า “หญ้านกกระเรียนเซียน” เหมาะกับยาพื้นบ้านของนักพรตเร่ร่อน',
+    prep:'ตากแห้งต้ม หรือสับใช้ภายนอก',
+    warn:'ผู้มีเลือดคั่งหรือเลือดออกผิดปกติควรปรึกษาหมอ' },
+  { id:'jinyinhua', th:'จินอินฮวา', zh:'金银花', py:'jīnyínhuā', cat:'detox', rarity:'common', shape:'vine',
+    brief:'ถอนพิษร้อน แก้ไข้หวัดจากลมร้อนและฝีหนอง',
+    habitat:'ดอกขาวเปลี่ยนเป็นเหลืองเหมือนเงินกับทอง จึงได้ชื่อนี้ เป็นเถาเลื้อยกลิ่นหอม',
+    uses:'ตำรา: ระบายความร้อน ถอนพิษ\nนิยาย: ชาประจำบ้านของหมอชนบท ใช้รักษาไข้พิษอ่อนๆ',
+    prep:'ตากแห้งชงชา หรือต้มรวมกับเหลียนเฉี่ยว',
+    warn:'ฤทธิ์เย็น ผู้ที่ม้ามและกระเพาะเย็นไม่ควรใช้บ่อย' },
+  { id:'banlangen', th:'ป่านหลานเกิน', zh:'板蓝根', py:'bǎnlángēn', cat:'detox', rarity:'common', shape:'leaf',
+    brief:'ถอนพิษร้อน แก้เจ็บคอและไข้หวัดใหญ่',
+    habitat:'รากของพืชย้อมครามชนิดหนึ่ง ใบเขียวเข้ม ปลูกตามที่ราบ',
+    uses:'ตำรา: ถอนพิษร้อน ลดอาการเจ็บคอ\nนิยาย: ยาแก้โรคระบาดที่หมอเมืองแจกชาวบ้าน',
+    prep:'ตากแห้ง หั่นแล้วต้ม',
+    warn:'ฤทธิ์เย็น ไม่ควรใช้ติดต่อกันนาน' },
+  { id:'wutou', th:'อูโถว', zh:'乌头', py:'wūtóu', cat:'poison', rarity:'rare', shape:'flower',
+    brief:'พิษต่อหัวใจที่ใช้เคลือบลูกศรในตำนาน แก้ปวดแรงแต่ถึงตายได้',
+    habitat:'ดอกม่วงน้ำเงินทรงหมวกนักรบ ขึ้นบนที่สูงเย็นชื้น หัวแม่คือชวนอู (川乌) หัวลูกคือฟู่จื่อ',
+    uses:'ตำรา: แก้ปวดข้อจากลมเย็นชื้น ใช้หลังผ่านการแปรรูปอย่างระมัดระวังเท่านั้น\nนิยาย: ใช้เคลือบอาวุธลับ หรือเป็นพิษของสำนักที่ฆ่าแบบไร้เสียง',
+    prep:'ต้องแปรรูปเพื่อลดพิษ ไม่ควรลองเอง ในนิยายอาจเรียกว่า “วิชาเคี่ยวยากำจัดพิษ”',
+    warn:'พิษร้ายแรง ตำราห้ามใช้ร่วมกับปั้นเซี่ยและเป้ยหมู่ หญิงมีครรภ์ห้ามใช้' },
+  { id:'mantuoluo', th:'มั่นถัวหลัว', zh:'曼陀罗', py:'màntuóluó', cat:'poison', rarity:'rare', shape:'flower',
+    brief:'ดอกรูปแตร พิษทำให้มึนงงและประสาทหลอน ที่มาของ “ยาสลบ” ในยุทธภพ',
+    habitat:'ดอกขาวรูปแตร ผลมีหนาม ขึ้นริมทางและที่รกร้าง',
+    uses:'ตำรา: ใช้ระงับหอบและปวดในปริมาณจำกัดโดยหมอ\nนิยาย: กลเม็ดของโจรและสำนักมาร ทำให้เหยื่อสติเลือนราง',
+    prep:'ในนิยายเล่าเพียงว่าต้องผ่านขั้นตอนลับ ไม่จำเป็นต้องมีสูตรจริง',
+    warn:'ทุกส่วนมีพิษ ทำให้ปากแห้ง รูม่านตาขยาย ใจสั่น และสับสน ในเรื่องควรมีผลข้างเคียงชัดเจน' },
+  { id:'lingzhi', th:'หลิงจือ', zh:'灵芝', py:'língzhī', cat:'mythic', rarity:'legend', shape:'fungus',
+    brief:'เห็ดวิเศษแห่งอายุวัฒนะ บำรุงกำลังและสงบจิต',
+    habitat:'เห็ดหมวกเป็นเงามัน เจริญบนตอไม้ผุในป่าชื้น ในนิยายมักขึ้นใกล้ถ้ำลมปราณ',
+    uses:'ตำรา: บำรุงชี่ สงบจิต ช่วยการนอนหลับ\nนิยาย: ยาเซียนต่ออายุ สัญลักษณ์ของโชคดี ผู้เฝ้ามักเป็นสัตว์อสูร',
+    prep:'ตากแห้งหั่นแผ่นต้ม หรือบดเป็นผง',
+    warn:'ผู้แพ้เห็ดควรระวัง ในนิยายควรกำหนดอายุเห็ดเพื่อแยกระดับสรรพคุณ' },
+  { id:'dongchong', th:'ตังช่งเซี่ยเฉ่า', zh:'冬虫夏草', py:'dōngchóng xiàcǎo', cat:'mythic', rarity:'legend', shape:'grass',
+    brief:'ฤดูหนาวเป็นหนอน ฤดูร้อนเป็นหญ้า ยาบำรุงปอดและไตสุดหรู',
+    habitat:'เชื้อราที่งอกจากตัวหนอนบนที่ราบสูงทิเบต ขึ้นเหนือระดับสามพันเมตร',
+    uses:'ตำรา: บำรุงปอดและไต\nนิยาย: ยาหายากของเศรษฐีและราชสำนัก สัญลักษณ์ของการเปลี่ยนรูปและวัฏจักรชีวิต',
+    prep:'ตากแห้ง ต้มซุป หรือแช่เหล้า',
+    warn:'ของปลอมมีมาก ผู้ที่ไม่มีภาวะพร่องไม่ควรใช้' }
+];
+
+/* ===== โค้ดระบบ ===== */
+const KEY = 'herb-compendium-custom-v1';
+const $ = s => document.querySelector(s);
+let custom = [], edits = {}, cat = 'all', editId = null, img = null;
+
+const SUPABASE_URL = 'https://omplzpnaynpnazfvnzic.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'sb_publishable_p0Yyvets7qGEi6XQu1bInA_BmaqZPvB';
+let sb = null, col = null, known = {}, me = '';
+const sj = o => JSON.stringify(o, Object.keys(o).sort());
+function setSync(msg, err) { const t = $('#sync'); t.textContent = msg; t.style.color = err ? 'var(--red)' : ''; }
+async function loadAll() {
+  const r = await sb.from('herbs').select('id,data');
+  if (r.error) { setSync('อ่านข้อมูลไม่ได้: ' + r.error.message, true); return; }
+  known = {}; custom = []; edits = {};
+  r.data.forEach(x => {
+    const o = Object.assign({}, x.data); known[x.id] = sj(o);
+    if (HERBS.some(h => h.id === x.id)) edits[x.id] = o; else custom.push(Object.assign(o, { id: x.id }));
+  });
+  render(); setSync('เข้าสู่ระบบเป็น ' + me + ' · ข้อมูลอัปเดตแบบเรียลไทม์');
+}
+const save = () => {
+  if (!col) return false;
+  const w = {}, up = [], del = [];
+  Object.keys(edits).forEach(k => { w[k] = edits[k]; });
+  custom.forEach(c => { const o = Object.assign({}, c); delete o.id; w[c.id] = o; });
+  Object.keys(w).forEach(k => { if (sj(w[k]) !== known[k]) { w[k].by = me; w[k].at = new Date().toISOString(); up.push({ id: k, data: w[k] }); } });
+  Object.keys(known).forEach(k => { if (!(k in w)) del.push(k); });
+  (async () => {
+    if (up.length) { const r = await sb.from('herbs').upsert(up); if (r.error) throw r.error; }
+    if (del.length) { const r = await sb.from('herbs').delete().in('id', del); if (r.error) throw r.error; }
+  })().catch(e => { setSync('บันทึกไม่สำเร็จ: ' + (e.message || e), true); loadAll(); });
+  return true;
+};
+const all = () => HERBS.map(h => Object.assign({}, h, edits[h.id] || {})).concat(custom);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ü/g, 'u');
+
+const SHAPE_TH={root:'ราก',flower:'ดอกไม้',leaf:'ใบ/กิ่ง',vine:'เถา',fungus:'เห็ด',fruit:'ผลไม้',grass:'หญ้า'};
+const SHAPE0={renshen:'root',danggui:'leaf',sanqi:'leaf',baiji:'flower',gancao:'leaf',huanglian:'grass',fuzi:'flower',duanchang:'vine',xuelian:'flower',heshouwu:'vine'};
+const COL={tonic:'var(--gold)',hemo:'var(--red)',detox:'var(--jade)',poison:'var(--red)',mythic:'var(--jade)'};
+function art(h){
+  if (h.img && /^data:image\//.test(h.img)) return '<img class="art" src="' + h.img + '" alt="ภาพ ' + esc(h.th) + '">';
+  const c=COL[h.cat]||'var(--jade)', k=h.shape||SHAPE0[h.id];
+  const L=(x,y,r)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="5" ry="12" transform="rotate('+r+' '+x+' '+y+')" fill="'+c+'" fill-opacity=".75"/>';
+  const ink=d=>'<path d="'+d+'" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>';
+  const dots=p=>p.map(q=>'<circle cx="'+q[0]+'" cy="'+q[1]+'" r="'+q[2]+'" fill="'+c+'" stroke="var(--ink)" stroke-width="1.5"/>').join('');
+  const G={
+    root:()=>ink('M100 38C93 50 95 62 97 72C98 82 92 90 86 96M96 64C86 64 80 72 77 82M99 58C111 62 117 72 117 84M97 74C100 84 104 90 106 97')+L(100,26,0)+L(89,31,-40)+L(111,31,40),
+    flower:()=>ink('M100 98V68')+[-60,-30,0,30,60].map(a=>'<ellipse cx="100" cy="48" rx="9" ry="22" transform="rotate('+a+' 100 70)" fill="'+c+'" fill-opacity=".7" stroke="var(--ink)" stroke-width="1.5"/>').join('')+L(84,90,-65)+L(116,90,65),
+    leaf:()=>ink('M100 98C100 70 104 45 120 20')+[0,1,2,3,4].map(i=>L(94+i*4,88-i*15,-65)+L(110+i*4,82-i*15,65)).join(''),
+    vine:()=>ink('M25 82C55 20 85 100 115 52S170 32 188 64')+dots([[55,48,6],[85,66,6],[115,52,6],[150,40,6],[180,58,6]]),
+    fungus:()=>ink('M100 98C98 80 104 72 100 60')+'<path d="M58 62C58 30 142 30 142 62C122 54 78 54 58 62Z" fill="'+c+'" fill-opacity=".7" stroke="var(--ink)" stroke-width="2"/>',
+    fruit:()=>ink('M30 28C70 18 120 38 170 28M60 26V40M100 32V46M140 34V42')+dots([[60,50,11],[100,58,11],[140,52,11]])+L(42,22,-80),
+    grass:()=>[-36,-18,0,18,36].map(a=>'<path d="M100 98C'+(100+a/3)+' 70 '+(100+a)+' 50 '+(100+a*2)+' 18" fill="none" stroke="'+c+'" stroke-width="3.5" stroke-linecap="round"/>').join('')
+  };
+  return '<svg class="art" viewBox="0 0 200 100" role="img" aria-label="ภาพประกอบ '+esc(h.th)+'"><circle cx="150" cy="36" r="26" fill="var(--line)" fill-opacity=".6"/><path d="M0 100V74L40 56L72 82L112 50L152 80L200 58V100Z" fill="var(--line)" fill-opacity=".4"/>'+(G[k]||G.leaf)()+'</svg>';
+}
+
+function renderFilters() {
+  const entries = [['all', 'ทั้งหมด']].concat(Object.entries(CATEGORIES));
+  $('#filters').innerHTML = entries.map(([k, v]) =>
+    '<button class="chip" data-cat="' + k + '" aria-pressed="' + (k === cat) + '">' + esc(v) + '</button>').join('');
+}
+
+function render() {
+  const q = norm($('#q').value.trim());
+  const list = all().filter(h => (cat === 'all' || h.cat === cat) &&
+    (!q || norm([h.th, h.zh, h.py, h.brief, h.uses, CATEGORIES[h.cat]].join(' ')).includes(q)));
+  $('#count').textContent = 'พบ ' + list.length + ' รายการ';
+  $('#grid').innerHTML = list.length ? list.map(h =>
+    '<button class="card" data-id="' + esc(h.id) + '">' + art(h) +
+      '<div class="seal" aria-hidden="true">' + esc(h.zh || h.th.slice(0, 2)) + '</div>' +
+      '<div><h3>' + esc(h.th) + '</h3>' +
+      '<div class="py">' + esc(h.zh) + (h.py ? ' · ' + esc(h.py) : '') + '</div>' +
+      '<div class="tags"><span class="tag ' + (h.cat === 'poison' ? 'poison' : '') + '">' + esc(CATEGORIES[h.cat]) + '</span>' +
+      '<span class="tag r-' + esc(h.rarity) + '">' + esc(RARITIES[h.rarity]) + '</span></div>' +
+      '<p>' + esc(h.brief) + '</p></div></button>').join('')
+    : '<div class="empty">ไม่พบสมุนไพรที่ตรงกับคำค้น ลองเปลี่ยนคำหรือเพิ่มสมุนไพรใหม่</div>';
+}
+
+function section(title, text, cls) {
+  return text ? '<div class="sec ' + (cls || '') + '"><h3>' + title + '</h3><p>' + esc(text) + '</p></div>' : '';
+}
+
+let lastFocus = null;
+function openOv(el) { lastFocus = document.activeElement; el.classList.add('open'); const f = el.querySelector('input,button'); if (f) f.focus(); }
+function closeOv() {
+  document.querySelectorAll('.overlay.open').forEach(o => o.classList.remove('open'));
+  if (lastFocus) lastFocus.focus();
+}
+
+function openDetail(id) {
+  const h = all().find(x => x.id === id); if (!h) return;
+  const isCustom = custom.some(x => x.id === id);
+  $('#detail').innerHTML =
+    '<button class="x" data-close aria-label="ปิด">×</button>' +
+    '<div class="zh">' + esc(h.zh) + (h.py ? ' · ' + esc(h.py) : '') + '</div>' +
+    '<h2 id="dTitle">' + esc(h.th) + '</h2>' +
+    '<div class="tags"><span class="tag ' + (h.cat === 'poison' ? 'poison' : '') + '">' + esc(CATEGORIES[h.cat]) + '</span>' +
+    '<span class="tag r-' + esc(h.rarity) + '">' + esc(RARITIES[h.rarity]) + '</span></div>' +
+    '<p style="margin:6px 0 0">' + esc(h.brief) + '</p>' +
+    art(h) + section('ลักษณะทางกายภาพ / แหล่งที่พบ', h.habitat) +
+    section('สรรพคุณทางการแพทย์และในนิยาย', h.uses) +
+    section('วิธีการแปรรูป (炮制)', h.prep) +
+    section('ข้อควรระวัง / ฤทธิ์ต้านกัน', h.warn, 'warn') +
+    (h.by ? '<p class="py" style="margin-top:14px">แก้ไขล่าสุดโดย ' + esc(h.by) + ' เมื่อ ' + esc(new Date(h.at).toLocaleString('th-TH')) + '</p>' : '') +
+    '<div class="row"><button class="btn" id="editBtn" data-id="' + esc(id) + '">แก้ไขข้อมูล</button>' +
+    (isCustom ? '<button class="btn ghost" id="delBtn" data-id="' + esc(id) + '">ลบรายการนี้</button>' : edits[id] ? '<button class="btn ghost" id="delBtn" data-restore="1" data-id="' + esc(id) + '">คืนค่าเดิม</button>' : '') + '</div>';
+  openOv($('#detailOv'));
+}
+
+/* ===== เหตุการณ์ ===== */
+$('#q').addEventListener('input', render);
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  cat = b.dataset.cat; renderFilters(); render();
+});
+$('#grid').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) openDetail(c.dataset.id); });
+document.addEventListener('click', e => {
+  if (e.target.matches('[data-close]') || e.target.classList.contains('overlay')) closeOv();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOv(); });
+$('#detail').addEventListener('click', e => {
+  const b = e.target.closest('#editBtn'); if (b) return openForm(b.dataset.id);
+  const d = e.target.closest('#delBtn'); if (!d) return;
+  if (!d.dataset.armed) { d.dataset.armed = '1'; d.textContent = d.dataset.restore ? 'กดอีกครั้งเพื่อคืนค่าเดิม' : 'กดอีกครั้งเพื่อยืนยันการลบ'; return; }
+  if (d.dataset.restore) delete edits[d.dataset.id]; else custom = custom.filter(x => x.id !== d.dataset.id);
+  save(); closeOv(); render();
+});
+
+const form = $('#form');
+form.cat.innerHTML = Object.entries(CATEGORIES).map(([k, v]) => '<option value="' + k + '">' + esc(v) + '</option>').join('');
+form.rarity.innerHTML = Object.entries(RARITIES).map(([k, v]) => '<option value="' + k + '">' + esc(v) + '</option>').join('');
+form.shape.innerHTML = Object.entries(SHAPE_TH).map(([k, v]) => '<option value="' + k + '">' + esc(v) + '</option>').join('');
+const prev = $('#prev'), rmImg = $('#rmImg');
+function showPrev() { prev.hidden = !img; if (img) prev.src = img; rmImg.hidden = !img; }
+form.file.addEventListener('change', () => {
+  const f = form.file.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 560 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s);
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+      img = cv.toDataURL('image/jpeg', .75); showPrev(); $('#fmsg').textContent = '';
+    };
+    im.onerror = () => { $('#fmsg').textContent = 'เปิดไฟล์นี้เป็นรูปภาพไม่ได้ ลองใช้ไฟล์ JPG หรือ PNG'; };
+    im.src = r.result;
+  };
+  r.readAsDataURL(f);
+});
+rmImg.addEventListener('click', () => { img = null; form.file.value = ''; showPrev(); });
+function openForm(id) {
+  if (!col) { setSync('ต้องเข้าสู่ระบบก่อนจึงจะเพิ่มหรือแก้ไขได้', true); return; }
+  editId = id || null; form.reset(); $('#fmsg').textContent = '';
+  const h = id ? all().find(x => x.id === id) : null;
+  $('#fTitle').textContent = h ? 'แก้ไขสมุนไพร' : 'เพิ่มสมุนไพรใหม่';
+  if (h) ['th','zh','py','cat','rarity','brief','habitat','uses','prep','warn'].forEach(k => { form[k].value = h[k] || ''; });
+  if (h) form.shape.value = h.shape || SHAPE0[h.id] || 'leaf';
+  img = (h && h.img) || null; showPrev();
+  if (h) closeOv();
+  openOv($('#formOv'));
+}
+$('#addBtn').addEventListener('click', () => openForm());
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const o = Object.fromEntries(new FormData(form).entries()); delete o.file;
+  o.th = o.th.trim(); if (!o.th) return;
+  o.img = img || '';
+  const snap = JSON.stringify([custom, edits]);
+  if (editId && HERBS.some(x => x.id === editId)) edits[editId] = o;
+  else if (editId) custom = custom.map(x => x.id === editId ? Object.assign(o, { id: editId }) : x);
+  else { o.id = 'custom-' + Date.now(); custom.push(o); }
+  if (!save()) { [custom, edits] = JSON.parse(snap); $('#fmsg').textContent = 'พื้นที่เก็บข้อมูลของเบราว์เซอร์เต็ม ลองใช้รูปที่เล็กลงหรือลบรูปอื่นก่อน'; return; }
+  closeOv(); cat = 'all'; $('#q').value = ''; renderFilters(); render();
+});
+
+renderFilters(); render(); setSync('กำลังเชื่อมต่อ…');
+(function () {
+  if (!window.supabase || SUPABASE_URL.includes('YOUR-')) { setSync('ยังไม่ได้ตั้งค่า Supabase: ใส่ SUPABASE_URL และ SUPABASE_KEY ในสคริปต์', true); return; }
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const apply = async s => {
+    const on = !!(s && s.user);
+    $('#login').hidden = on; $('#who').hidden = !on; $('#addBtn').hidden = !on;
+    if (on) { me = s.user.email; $('#whoTxt').textContent = me; col = true; await loadAll(); }
+    else { col = null; known = {}; custom = []; edits = {}; render(); setSync('เข้าสู่ระบบเพื่อเพิ่มและแก้ไขสมุนไพร'); }
+  };
+  sb.auth.onAuthStateChange((ev, s) => { setTimeout(() => apply(s), 0); });
+  let tm;
+  sb.channel('herbs').on('postgres_changes', { event: '*', schema: 'public', table: 'herbs' }, () => {
+    clearTimeout(tm); tm = setTimeout(() => { if (col) loadAll(); }, 300);
+  }).subscribe();
+  $('#login').addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target; setSync('กำลังเข้าสู่ระบบ…');
+    const r = await sb.auth.signInWithPassword({ email: f.email.value, password: f.pw.value });
+    if (r.error) setSync('เข้าสู่ระบบไม่สำเร็จ: ' + r.error.message, true);
+  });
+  $('#logout').addEventListener('click', () => sb.auth.signOut());
+})();
+</script>
+</body>
+</html>
